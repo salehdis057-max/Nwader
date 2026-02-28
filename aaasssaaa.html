@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام نوادر الأناقة السحابي</title>
+    <style>
+        :root { --primary: #1a2a6c; --gold: #fdbb2d; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; padding-bottom: 80px; }
+        
+        /* تصميم الهيدر */
+        header { 
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f);
+            color: white; padding: 25px; text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .container { max-width: 500px; margin: auto; padding: 15px; }
+
+        /* الكروت */
+        .card { 
+            background: white; border-radius: 20px; padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05); margin-bottom: 20px;
+        }
+
+        input { 
+            width: 100%; padding: 15px; margin: 10px 0;
+            border: 2px solid #eee; border-radius: 12px;
+            box-sizing: border-box; font-size: 16px; outline: none;
+        }
+
+        .btn { 
+            width: 100%; padding: 16px; border: none; border-radius: 12px;
+            cursor: pointer; font-weight: bold; font-size: 16px; color: white;
+            transition: 0.3s;
+        }
+        .btn-main { background: var(--primary); }
+        .btn:active { transform: scale(0.98); }
+
+        /* قائمة الزبائن */
+        .cust-row {
+            background: white; padding: 15px; border-radius: 15px;
+            margin-bottom: 10px; display: flex; justify-content: space-between;
+            align-items: center; border-right: 6px solid var(--gold);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+
+        .print-btn { background: #f0f0f0; padding: 8px 15px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+
+        /* التنقل السفلي */
+        .navbar { 
+            position: fixed; bottom: 0; width: 100%; background: white;
+            display: flex; height: 70px; border-top: 1px solid #eee;
+        }
+        .nav-item { 
+            flex: 1; text-align: center; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; cursor: pointer;
+            color: #888; font-weight: bold; font-size: 12px;
+        }
+        .nav-item.active { color: var(--primary); }
+
+        .hidden { display: none !important; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; inset: 0; width: 100%; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-size: 24px;">👔 نَوادر الأناقة</div>
+    <div id="sync-val" style="font-size: 10px; opacity: 0.8; margin-top: 5px;">جاري المزامنة...</div>
+</header>
+
+<div class="container">
+    <div id="view-cust">
+        <div class="card">
+            <h3 style="margin-top:0">إضافة زبون</h3>
+            <input type="text" id="c-name" placeholder="اسم الزبون الكامل">
+            <input type="tel" id="c-phone" placeholder="رقم الجوال">
+            <button class="btn btn-main" id="save-btn">حفظ ومزامنة 🚀</button>
+        </div>
+        <div id="cust-list"></div>
+    </div>
+
+    <div id="view-lib" class="hidden">
+        <div class="card">
+            <h3>إضافة موديل</h3>
+            <input type="text" id="l-name" placeholder="اسم القماش/الموديل">
+            <input type="file" id="l-file" accept="image/*">
+            <button class="btn btn-main" id="add-lib-btn">إضافة للمكتبة</button>
+        </div>
+        <div id="lib-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
+    </div>
+</div>
+
+<div id="print-area" class="hidden"></div>
+
+<nav class="navbar">
+    <div class="nav-item active" onclick="show('cust', this)">👥<br>الزبائن</div>
+    <div class="nav-item" onclick="show('lib', this)">🎨<br>المكتبة</div>
+</nav>
+
+<script>
+    const API = "https://api.telegram.org/bot8238663178:AAHw8eEM8yOXxFCEiO-TZx3PTn2WEgKEpgU/";
+    const ID = "1615685407";
+
+    function show(view, el) {
+        document.getElementById('view-cust').classList.add('hidden');
+        document.getElementById('view-lib').classList.add('hidden');
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        document.getElementById('view-' + view).classList.remove('hidden');
+        el.classList.add('active');
+        if(view === 'cust') fetchCloud();
+    }
+
+    document.getElementById('save-btn').onclick = async () => {
+        const n = document.getElementById('c-name').value;
+        const p = document.getElementById('c-phone').value;
+        if(!n || !p) return alert("أكمل البيانات");
+        
+        try {
+            await fetch(API + "sendMessage?chat_id=" + ID + "&text=" + encodeURIComponent(`NEW:${n}:${p}`));
+            document.getElementById('c-name').value = "";
+            document.getElementById('c-phone').value = "";
+            fetchCloud();
+        } catch(e) { alert("خطأ في الاتصال"); }
+    };
+
+    async function fetchCloud() {
+        try {
+            const res = await fetch(API + "getUpdates?offset=-20");
+            const data = await res.json();
+            const updates = data.result || [];
+            let html = "";
+            updates.reverse().forEach(u => {
+                const txt = u.message ? u.message.text : "";
+                if(txt.startsWith("NEW:")) {
+                    const s = txt.split(":");
+                    html += `<div class="cust-row">
+                                <div><b>${s[1]}</b><br><small>${s[2]}</small></div>
+                                <div class="print-btn" onclick="printBill('${s[1]}','${s[2]}')">🖨 طباعة</div>
+                             </div>`;
+                }
+            });
+            document.getElementById('cust-list').innerHTML = html;
+            document.getElementById('sync-val').innerText = "تم التحديث: " + new Date().toLocaleTimeString('ar-SA');
+        } catch(e) {}
+    }
+
+    window.printBill = (n, p) => {
+        document.getElementById('print-area').innerHTML = `
+            <div style="padding:40px; border:5px solid #1a2a6c; direction:rtl;">
+                <h1 style="color:#1a2a6c;">نوادر الأناقة</h1>
+                <hr>
+                <h2>تذكرة تسجيل</h2>
+                <p>الاسم: <b>${n}</b></p>
+                <p>الجوال: <b>${p}</b></p>
+            </div>`;
+        window.print();
+    };
+
+    setInterval(fetchCloud, 10000);
+    window.onload = fetchCloud;
+</script>
+</body>
+</html>
